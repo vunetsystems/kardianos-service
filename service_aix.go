@@ -133,10 +133,14 @@ func (s *aixService) Install() error {
 		serviceOwner = s.Config.UserName
 	}
 
+	// The time the system resource controller waits for the service to stop after the normal
+	// stop signal, before it sends the force signal. The StopTimeout option sets it.
+	wait := strconv.Itoa(stopWaitSeconds(s.Option.string(StopTimeout, "")))
+
 	if len(s.Config.Arguments) > 0 {
-		err = run("mkssys", "-s", s.Name, "-p", path, "-a", strings.Join(s.Config.Arguments, " "), "-u", serviceOwner, "-R", "-Q", "-S", "-n", "15", "-f", "9", "-d", "-w", "30")
+		err = run("mkssys", "-s", s.Name, "-p", path, "-a", strings.Join(s.Config.Arguments, " "), "-u", serviceOwner, "-R", "-Q", "-S", "-n", "15", "-f", "9", "-d", "-w", wait)
 	} else {
-		err = run("mkssys", "-s", s.Name, "-p", path, "-u", serviceOwner, "-R", "-Q", "-S", "-n", "15", "-f", "9", "-d", "-w", "30")
+		err = run("mkssys", "-s", s.Name, "-p", path, "-u", serviceOwner, "-R", "-Q", "-S", "-n", "15", "-f", "9", "-d", "-w", wait)
 	}
 	if err != nil {
 		return err

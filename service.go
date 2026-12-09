@@ -64,6 +64,7 @@ package service // import "github.com/kardianos/service"
 import (
 	"errors"
 	"fmt"
+	"time"
 )
 
 const (
@@ -97,6 +98,14 @@ const (
 	optionOpenRCScript  = "OpenRCScript"
 
 	optionLogDirectory = "LogDirectory"
+
+	// StopTimeout is how long a stop waits for the service to stop, as a duration such as
+	// "180s". On Windows Stop and Restart wait that long when it is longer than the time Windows
+	// gives a service to stop at shutdown (WaitToKillServiceTimeout, 20 seconds when not set),
+	// and return an error when the service has not stopped by then. On AIX it is the time between
+	// the stop signal and the force signal (30 seconds when not set), set when the service is
+	// created.
+	StopTimeout = "StopTimeout"
 )
 
 // Status represents service status as an byte value
@@ -472,4 +481,18 @@ type Logger interface {
 	Errorf(format string, a ...interface{}) error
 	Warningf(format string, a ...interface{}) error
 	Infof(format string, a ...interface{}) error
+}
+
+// defaultStopWaitSeconds is the AIX wait, in seconds, between the stop signal and the force
+// signal when the StopTimeout option is not set.
+const defaultStopWaitSeconds = 30
+
+// stopWaitSeconds (used on AIX) converts the StopTimeout option, a duration such as "180s", to whole
+// seconds, rounded up. An empty, invalid or non-positive value gives the default.
+func stopWaitSeconds(v string) int {
+	d, err := time.ParseDuration(v)
+	if v == "" || err != nil || d <= 0 {
+		return defaultStopWaitSeconds
+	}
+	return int((d + time.Second - 1) / time.Second)
 }
