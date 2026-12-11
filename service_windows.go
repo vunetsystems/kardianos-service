@@ -508,25 +508,68 @@ func (ws *windowsService) stopWait(s *mgr.Service) error {
 	if err != nil {
 		return err
 	}
+	timeout := ws.stopWaitTimeout()
+	if err := waitForStopped(status, s.Query, timeout, time.Millisecond*50); err != nil {
+		return fmt.Errorf("service %s: %w", ws.Name, err)
+	}
+	return nil
+}
 
-	timeDuration := time.Millisecond * 50
+// stopWaitTimeout is how long stopWait waits for the service to reach the stopped state:
+// the time Windows gives a service to stop at shutdown, or the StopTimeout option when that
+// is longer. A service that stops its work one step at a time can need more than Windows
+// allows at shutdown, and a manual stop is not cut short by Windows.
+func (ws *windowsService) stopWaitTimeout() time.Duration {
+	timeout := getStopTimeout()
+	if v := ws.Option.string(StopTimeout, ""); v != "" {
+		if d, err := time.ParseDuration(v); err == nil && d > timeout {
+			timeout = d
+		}
+	}
+	return timeout
+}
 
-	timeout := time.After(getStopTimeout() + (timeDuration * 2))
-	tick := time.NewTicker(timeDuration)
+// waitForStopped polls query every interval until the state is stopped. It returns an error
+// when the timeout passes first, or when the query fails. The timeout is what makes it end: a
+// service that does not stop must not make the caller wait for ever, or start a second copy.
+func waitForStopped(status svc.Status, query func() (svc.Status, error), timeout, interval time.Duration) error {
+	deadline := time.NewTimer(timeout)
+	defer deadline.Stop()
+	tick := time.NewTicker(interval)
 	defer tick.Stop()
 
 	for status.State != svc.Stopped {
 		select {
 		case <-tick.C:
-			status, err = s.Query()
-			if err != nil {
+			var err error
+			if status, err = query(); err != nil {
 				return err
 			}
-		case <-timeout:
-			break
+		case <-deadline.C:
+			return fmt.Errorf("did not stop within %s (state: %s)", timeout, stateName(status.State))
 		}
 	}
 	return nil
+}
+
+func stateName(s svc.State) string {
+	switch s {
+	case svc.Stopped:
+		return "stopped"
+	case svc.StartPending:
+		return "start pending"
+	case svc.StopPending:
+		return "stop pending"
+	case svc.Running:
+		return "running"
+	case svc.ContinuePending:
+		return "continue pending"
+	case svc.PausePending:
+		return "pause pending"
+	case svc.Paused:
+		return "paused"
+	}
+	return fmt.Sprintf("state %d", uint32(s))
 }
 
 // getStopTimeout fetches the time before windows will kill the service.

@@ -97,6 +97,12 @@ const (
 	optionOpenRCScript  = "OpenRCScript"
 
 	optionLogDirectory = "LogDirectory"
+
+	// StopTimeout is how long a stop waits for the service to stop, as a duration such as
+	// "180s". On Windows Stop and Restart wait that long when it is longer than the time Windows
+	// gives a service to stop at shutdown (WaitToKillServiceTimeout, 20 seconds when not set),
+	// and return an error when the service has not stopped by then. Other platforms ignore it.
+	StopTimeout = "StopTimeout"
 )
 
 // Status represents service status as an byte value
