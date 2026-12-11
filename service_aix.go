@@ -133,9 +133,12 @@ func (s *aixService) Install() error {
 		serviceOwner = s.Config.UserName
 	}
 
-	// The time the system resource controller waits for the service to stop after the normal
-	// stop signal, before it sends the force signal. The StopTimeout option sets it.
-	wait := strconv.Itoa(stopWaitSeconds(s.Option.string(StopTimeout, "")))
+	// The wait time of the subsystem (mkssys -w) is the time between a stop cancel and a SIGKILL,
+	// and also the limit for restart actions: SRC stops restarting a subsystem that stops
+	// abnormally more than twice within it. Stop runs a plain stopsrc, which sends only the
+	// normal stop signal and waits as long as the service takes (checked on AIX 7.3 TL4), so
+	// the StopTimeout option does not apply here.
+	const wait = "30"
 
 	if len(s.Config.Arguments) > 0 {
 		err = run("mkssys", "-s", s.Name, "-p", path, "-a", strings.Join(s.Config.Arguments, " "), "-u", serviceOwner, "-R", "-Q", "-S", "-n", "15", "-f", "9", "-d", "-w", wait)
